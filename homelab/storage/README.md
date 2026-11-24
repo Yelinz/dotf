@@ -51,6 +51,10 @@ category.create=ff, minfreespace=100G, moveonenospc=true
 
 - `debian/fstab`: storage lines of the current `/etc/fstab`
 - `debian/docker.service.d/*.conf`: copy to `/etc/systemd/system/docker.service.d/`
+- `debian/smartd.conf`: SMART schedules; the 12 TB is surface-tested in daily
+  ~40 min selective spans (full pass every 4 weeks) instead of a 16 h long test
+- `debian/smartd-protonmail`: smartd-runner hook that mails warnings via
+  Proton SMTP; credentials in `/etc/smartd-mail.env` (not in this repo)
 - `nixos/storage.nix`: the same layout as a NixOS module for the planned rebuild
 
 ## History

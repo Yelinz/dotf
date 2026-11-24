@@ -1,0 +1,45 @@
+#!/usr/bin/env python3
+"""smartd warning -> e-mail via Proton SMTP submission.
+
+Install as /etc/smartmontools/run.d/20-protonmail (root, 0755). Debian's
+smartd-runner calls every script in run.d with the message file as $1 and
+the SMARTD_* variables in the environment.
+Credentials: /etc/smartd-mail.env (root, 0600) with SMTP_HOST, SMTP_PORT,
+SMTP_USERNAME, SMTP_TOKEN, MAIL_TO.
+Test without smartd:  sudo /etc/smartmontools/run.d/20-protonmail
+"""
+import os
+import smtplib
+import socket
+import sys
+from email.message import EmailMessage
+
+ENV = os.environ.get("SMARTD_MAIL_ENV", "/etc/smartd-mail.env")
+
+cfg = {}
+with open(ENV) as fh:
+    for line in fh:
+        line = line.strip()
+        if line and not line.startswith("#") and "=" in line:
+            k, v = line.split("=", 1)
+            cfg[k] = v.strip().strip('"').strip("'")
+
+host = socket.gethostname()
+subject = os.environ.get("SMARTD_SUBJECT") or "test message"
+if len(sys.argv) > 1 and os.path.isfile(sys.argv[1]):
+    body = open(sys.argv[1], errors="replace").read()
+else:
+    body = os.environ.get("SMARTD_FULLMESSAGE") or (
+        "Test of the smartd mail path. If you read this, disk warnings from "
+        f"{host} will reach you.")
+
+msg = EmailMessage()
+msg["From"] = f"smartd {host} <{cfg['SMTP_USERNAME']}>"
+msg["To"] = cfg["MAIL_TO"]
+msg["Subject"] = f"[{host}] SMART: {subject}"
+msg.set_content(body)
+
+with smtplib.SMTP(cfg["SMTP_HOST"], int(cfg.get("SMTP_PORT", 587)), timeout=30) as s:
+    s.starttls()
+    s.login(cfg["SMTP_USERNAME"], cfg["SMTP_TOKEN"])
+    s.send_message(msg)
