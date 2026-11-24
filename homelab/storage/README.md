@@ -11,7 +11,7 @@ dissolved.
 | | p2 | ssd | `/mnt/ssd` | docker data, deluge incomplete, caches |
 | | p3 | EFI | `/boot/efi` | boot |
 | | p4 | debian-root | `/` | OS |
-| Seagate IronWolf Pro 12 TB (ZZ30MX47) | p1 | scratch | `/mnt/scratch` | 2.7 TB spare; same spindle as `/home`, so not a backup target |
+| Seagate IronWolf Pro 12 TB (ZZ30MX47) | p1 | disk2 | `/mnt/disk2` | 2.7 TB, second mergerfs branch |
 | | p7 | data | `/home` | main data disk, ext4 |
 | WD 3 TB (WD-WMC5D0D19TC3) | p1 | disk1 | `/mnt/disk1` | old disk, first mergerfs branch |
 | WD Elements 1 TB USB | p1 | Elements | `/media/media/Elements` | restic/backrest repo |
@@ -19,19 +19,21 @@ dissolved.
 Device names (`sda`, `sdb`, ...) change between boots. Always use labels or
 UUIDs, and check `lsblk` before running anything destructive.
 
-The 12 TB keeps its two partitions: p1 is the space freed by the old OS
-partitions and the RAID half, and it sits in front of p7, so it can't be
-merged into `/home` without moving 5 TB.
+The 12 TB has two partitions: p1 is the space freed by the old OS partitions
+and the RAID half. It sits in front of p7, and ext4 only grows at its end, so
+it can't join `/home` without moving the data; it is a pool branch instead.
+Being on the same spindle as `/home`, it adds capacity, not redundancy.
 
 ## mergerfs pool
 
 ```
-/mnt/disk1 (3 TB, first)  +  /home/media (12 TB, last)  ->  /mnt/pool
+/mnt/disk1 (3 TB)  ->  /mnt/disk2 (12 TB p1)  ->  /home/media (12 TB p7)  =  /mnt/pool
 category.create=ff, minfreespace=100G, moveonenospc=true
 ```
 
-- New files go to the old 3 TB disk until it has less than 100 GB free; the
-  12 TB is the reliable disk and fills last. Whole files always live on one
+- New files go to the old 3 TB disk until it has less than 100 GB free, then
+  to disk2, and to `/home/media` last, so `/home` stays free for data that
+  lives outside the pool (photos, documents, configs). Whole files always live on one
   disk, so losing a disk loses only its files.
 - Only media apps use the pool: sonarr, radarr, deluge (`/mnt/pool:/data`),
   copyparty (Downloads, Videos, Musik) and Jellyfin (native, libraries at
@@ -40,7 +42,7 @@ category.create=ff, minfreespace=100G, moveonenospc=true
 - Hardlinks keep working: downloads (`/data/Downloads`) and libraries
   (`/data/Videos/...`) are in the same container mount, and mergerfs creates
   the link on the branch that holds the source.
-- `/mnt/disk1` and `/mnt/pool` are `chattr +i` while unmounted, so a disk that
+- `/mnt/disk1`, `/mnt/disk2` and `/mnt/pool` are `chattr +i` while unmounted, so a disk that
   fails to mount can't silently fill the root fs.
 - docker waits for `/mnt/pool` and `/mnt/ssd` (drop-ins in
   `debian/docker.service.d/`, `systemd.services.docker` in `nixos/storage.nix`).

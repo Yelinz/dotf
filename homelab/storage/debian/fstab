@@ -4,10 +4,12 @@
 
 # 12 TB Seagate ST12000NT001 (serial ZZ30MX47): main data disk
 UUID=55b08aa7-3a2a-4c32-8a5a-39cc80846b1f  /home         ext4  noatime                0 2
-LABEL=scratch                              /mnt/scratch  ext4  noatime,nofail         0 2
 
 # 3 TB WD WD3000F9YZ: old disk, first mergerfs branch (expected to fail eventually)
 LABEL=disk1                                /mnt/disk1    ext4  noatime,nofail         0 2
+
+# 12 TB, front partition (space freed by the old OS + RAID half): second branch
+LABEL=disk2                                /mnt/disk2    ext4  noatime,nofail         0 2
 
 # SSD data partition (docker data, deluge incomplete, caches) and SSD swap
 UUID=3b4e4d59-6856-409f-84ae-753bda6152e4  /mnt/ssd      ext4  noatime,nofail         0 2
@@ -16,6 +18,6 @@ UUID=0548fe19-50eb-48b0-b505-60158a6c7408  none          swap  sw,pri=100,nofail
 # WD Elements USB disk (external backup target for backrest/restic)
 UUID=3262BFF362BFB9C5  /media/media/Elements  ntfs-3g  defaults,nofail,noatime,allow_other,uid=1000,gid=1000  0 0
 
-# mergerfs media pool: new files go to disk1 first (ff), the 12 TB only once
-# disk1 has < 100G free. Only media apps use the pool; see ../README.md.
-/mnt/disk1:/home/media  /mnt/pool  fuse.mergerfs  category.create=ff,minfreespace=100G,moveonenospc=true,cache.files=off,dropcacheonclose=true,fsname=pool,nofail,x-systemd.requires-mounts-for=/mnt/disk1,x-systemd.requires-mounts-for=/home  0 0
+# mergerfs media pool: new files go to disk1 first (ff), then disk2, and
+# /home/media last (each branch is skipped once it has < 100G free). Only media apps use the pool; see ../README.md.
+/mnt/disk1:/mnt/disk2:/home/media  /mnt/pool  fuse.mergerfs  category.create=ff,minfreespace=100G,moveonenospc=true,cache.files=off,dropcacheonclose=true,fsname=pool,nofail,x-systemd.requires-mounts-for=/mnt/disk1,x-systemd.requires-mounts-for=/home,x-systemd.requires-mounts-for=/mnt/disk2  0 0

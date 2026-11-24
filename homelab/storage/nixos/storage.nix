@@ -15,8 +15,9 @@ in
     fsType = "ext4";
     options = [ "noatime" ];
   };
-  fileSystems."/mnt/scratch" = {
-    device = "/dev/disk/by-label/scratch";
+  # 12 TB front partition: second mergerfs branch
+  fileSystems."/mnt/disk2" = {
+    device = "/dev/disk/by-label/disk2";
     fsType = "ext4";
     options = [ "noatime" "nofail" ];
   };
@@ -46,11 +47,11 @@ in
     options = [ "defaults" "nofail" "noatime" "allow_other" "uid=1000" "gid=1000" ];
   };
 
-  # mergerfs media pool: disk1 first (ff), 12 TB last
+  # mergerfs media pool: disk1 -> disk2 -> /home/media (ff)
   fileSystems.${pool} = {
-    device = "/mnt/disk1:/home/media";
+    device = "/mnt/disk1:/mnt/disk2:/home/media";
     fsType = "fuse.mergerfs";
-    depends = [ "/mnt/disk1" "/home" ];
+    depends = [ "/mnt/disk1" "/mnt/disk2" "/home" ];
     options = [
       "category.create=ff"
       "minfreespace=100G"
@@ -69,5 +70,5 @@ in
   # One-time, manual (needs the mount points unmounted, so it can't be a
   # tmpfiles rule): make the bare mount points immutable so nothing can land
   # on the root fs if a disk fails to mount.
-  #   umount /mnt/disk1 /mnt/pool && chattr +i /mnt/disk1 /mnt/pool && mount -a
+  #   umount /mnt/pool /mnt/disk1 /mnt/disk2 && chattr +i /mnt/disk1 /mnt/disk2 /mnt/pool && mount -a
 }
