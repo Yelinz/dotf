@@ -55,7 +55,9 @@ category.create=ff, minfreespace=100G, moveonenospc=true
   ~40 min selective spans (full pass every 4 weeks) instead of a 16 h long test
 - `debian/smartd-protonmail`: smartd-runner hook that mails warnings via
   Proton SMTP; credentials in `/etc/smartd-mail.env` (not in this repo)
-- `nixos/storage.nix`: the same layout as a NixOS module for the planned rebuild
+- `nixos/storage.nix`: the layout for the NixOS rebuild (kept in the private parent repo). There
+  the 12 TB mounts at `/mnt/data`, with `media` and
+  `rclone-vfs-cache` bound back under `/home`
 
 ## History
 

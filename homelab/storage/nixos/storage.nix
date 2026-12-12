@@ -1,20 +1,32 @@
 # Homelab storage layout as a NixOS module. Mirrors ../debian/fstab and the
 # docker drop-ins; see ../README.md for the reasoning. Not yet deployed:
-# the homelab still runs Debian 13. Import from configuration.nix.
+# imported by the flake in the private parent repo.
+#
+# Unlike on Debian, the 12 TB is not /home: the merged box keeps the tower's
+# /home. The data disk is /mnt/data, and the homelab's directories are bound
+# back to their old paths, which compose files and databases refer to.
 { pkgs, ... }:
 
 let
   pool = "/mnt/pool";
+  bind = dir: {
+    device = "/mnt/data/${dir}";
+    fsType = "none";
+    depends = [ "/mnt/data" "/home" ];
+    options = [ "bind" "nofail" ];
+  };
 in
 {
   environment.systemPackages = [ pkgs.mergerfs pkgs.smartmontools ];
 
   # 12 TB Seagate: main data disk
-  fileSystems."/home" = {
+  fileSystems."/mnt/data" = {
     device = "/dev/disk/by-uuid/55b08aa7-3a2a-4c32-8a5a-39cc80846b1f";
     fsType = "ext4";
-    options = [ "noatime" ];
+    options = [ "noatime" "nofail" ];
   };
+  fileSystems."/home/media" = bind "media";
+  fileSystems."/home/rclone-vfs-cache" = bind "rclone-vfs-cache";
   # 12 TB front partition: second mergerfs branch
   fileSystems."/mnt/disk2" = {
     device = "/dev/disk/by-label/disk2";
@@ -49,9 +61,9 @@ in
 
   # mergerfs media pool: disk1 -> disk2 -> /home/media (ff)
   fileSystems.${pool} = {
-    device = "/mnt/disk1:/mnt/disk2:/home/media";
+    device = "/mnt/disk1:/mnt/disk2:/mnt/data/media";
     fsType = "fuse.mergerfs";
-    depends = [ "/mnt/disk1" "/mnt/disk2" "/home" ];
+    depends = [ "/mnt/disk1" "/mnt/disk2" "/mnt/data" ];
     options = [
       "category.create=ff"
       "minfreespace=100G"
@@ -65,9 +77,9 @@ in
 
   # Containers bind-mount the pool and the SSD; never start them before both
   # are mounted, or they see empty directories and write to the root fs.
-  systemd.services.docker.unitConfig.RequiresMountsFor = [ pool "/mnt/ssd" ];
+  systemd.services.docker.unitConfig.RequiresMountsFor = [ pool "/mnt/ssd" "/home/media" ];
 
-  # One-time, manual (needs the mount points unmounted, so it can't be a
+  # One-time, manual (plan step 14 does it from the installer; it can't be a
   # tmpfiles rule): make the bare mount points immutable so nothing can land
   # on the root fs if a disk fails to mount.
   #   umount /mnt/pool /mnt/disk1 /mnt/disk2 && chattr +i /mnt/disk1 /mnt/disk2 /mnt/pool && mount -a
