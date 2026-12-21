@@ -3,3 +3,6 @@
 if [ -f "$HOME/.profile" ]; then
   . "$HOME/.profile"
 fi
+
+# Added by Antigravity CLI installer
+export PATH="/home/yz/.local/bin:$PATH"
